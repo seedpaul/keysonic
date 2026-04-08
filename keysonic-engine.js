@@ -143,7 +143,7 @@ const getState = () => store.getState();
 function applyInstrument(id) {
   const sanitized = id || "piano";
   if (audioService?.setInstrument) {
-    audioService.setInstrument(sanitized === "legacy" ? "sine" : sanitized);
+    audioService.setInstrument(sanitized);
   }
   markPlaybackSettingsDirty();
   try {
@@ -1276,6 +1276,7 @@ function handleTypedBackspaceClick() {
   store.mutate((draft) => {
     draft.typedText = draft.typedText.slice(0, -1);
     draft.typedCodeSequence = draft.typedCodeSequence.slice(0, -1);
+    draft.recordedEvents = draft.recordedEvents.slice(0, -1);
   });
 
   syncTypedDisplay();

@@ -18,6 +18,7 @@ export class AudioService {
       this.masterGain.gain.value = 0.8;
       this.masterGain.connect(this.ctx.destination);
     }
+    this.instrumentPreset = 'legacy';
     this.instrument = 'sine';
     this.attack = 0.012;
     this.decay = 0.24;
@@ -48,9 +49,9 @@ export class AudioService {
     this.toneSampler = null;
     this.toneSamplerName = null;
     this.toneSamplerPromise = null;
-    this.#buildToneSynth(this.instrument);
-    this.#prepareToneSampler(this.instrument);
-    this.#tuneToneFxForInstrument(this.instrument);
+    this.#buildToneSynth(this.instrumentPreset);
+    this.#prepareToneSampler(this.instrumentPreset);
+    this.#tuneToneFxForInstrument(this.instrumentPreset);
   }
 
   #clamp(val, min, max) {
@@ -123,9 +124,10 @@ export class AudioService {
     this.stopAllHeldNotes();
     if (wantsTone) {
       this.#buildToneFxChain();
-      this.#buildToneSynth(this.instrument);
-      this.#prepareToneSampler(this.instrument);
+      this.#buildToneSynth(this.instrumentPreset);
+      this.#prepareToneSampler(this.instrumentPreset);
     } else {
+      this.#disposeToneSampler();
       this.#disposeToneFx();
     }
     return this.engine;
@@ -151,6 +153,27 @@ export class AudioService {
     }
     this.toneSynth = null;
     this.toneOneShot = false;
+  }
+
+  #disposeToneSampler() {
+    if (this.toneSampler?.releaseAll) {
+      try {
+        this.toneSampler.releaseAll();
+      } catch {}
+    }
+    if (this.toneSampler?.disconnect) {
+      try {
+        this.toneSampler.disconnect();
+      } catch {}
+    }
+    if (this.toneSampler?.dispose) {
+      try {
+        this.toneSampler.dispose();
+      } catch {}
+    }
+    this.toneSampler = null;
+    this.toneSamplerName = null;
+    this.toneSamplerPromise = null;
   }
 
   #disposeToneFx() {
@@ -214,7 +237,7 @@ export class AudioService {
 
   #tuneToneFxForInstrument(preset) {
     if (this.getAudioMode() !== 'tone') return;
-    const id = preset || this.instrument || 'piano';
+    const id = preset || this.instrumentPreset || 'piano';
     const chorus = this.toneFxChorus;
     const delay = this.toneFxDelay;
     const reverb = this.toneFxReverb;
@@ -450,9 +473,7 @@ export class AudioService {
 
   #prepareToneSampler(preset = 'piano') {
     if (!this.sampleLibrary || !this.tone || !this.toneVolume) {
-      this.toneSampler = null;
-      this.toneSamplerName = null;
-      this.toneSamplerPromise = null;
+      this.#disposeToneSampler();
       return;
     }
     const map = {
@@ -461,32 +482,42 @@ export class AudioService {
       bass: 'bassoon',
       guitar: 'guitar',
       drums: 'marimba',
-      legacy: 'piano',
+      legacy: null,
+      sine: null,
     };
-    const name = map[preset] || 'piano';
+    const name =
+      Object.prototype.hasOwnProperty.call(map, preset) ? map[preset] : 'piano';
+    if (!name) {
+      this.#disposeToneSampler();
+      return;
+    }
     if (this.toneSampler && this.toneSamplerName === name) return;
-    this.toneSampler = null;
+    this.#disposeToneSampler();
     this.toneSamplerName = name;
     const baseUrl = 'https://unpkg.com/tonejs-instruments@1.0.2/dist/';
     try {
       this.sampleLibrary.baseUrl = baseUrl;
       const loadPromise = this.sampleLibrary.load({ instruments: [name] });
       this.toneSamplerPromise = loadPromise;
+      const requestedName = name;
       loadPromise
         .then((obj) => {
-          const sampler = obj?.[name];
+          if (this.toneSamplerName !== requestedName) return;
+          const sampler = obj?.[requestedName];
           if (sampler && sampler.connect) {
             const target = this.#getToneTarget() || this.toneVolume;
             sampler.connect(target);
             this.toneSampler = sampler;
           }
+          this.toneSamplerPromise = null;
         })
         .catch(() => {
+          if (this.toneSamplerName !== requestedName) return;
           this.toneSampler = null;
+          this.toneSamplerPromise = null;
         });
     } catch (err) {
-      this.toneSampler = null;
-      this.toneSamplerPromise = null;
+      this.#disposeToneSampler();
     }
   }
 
@@ -575,10 +606,17 @@ export class AudioService {
         freqScale: 1,
       },
       // legacy/classic synth stays pure sine so it's clearly different than "piano"
+      legacy: { type: 'sine', attack: 0.008, decay: 0.18, sustain: 0.55, release: 0.14, noise: false, partials: [], freqScale: 1 },
       sine: { type: 'sine', attack: 0.008, decay: 0.18, sustain: 0.55, release: 0.14, noise: false, partials: [], freqScale: 1 },
     };
-    const next =
-      map[preset] || { type: 'sine', attack: 0.012, decay: 0.24, sustain: 0.5, release: 0.18, noise: false, partials: [], freqScale: 1 };
+    const presetId =
+      preset === 'sine'
+        ? 'legacy'
+        : Object.prototype.hasOwnProperty.call(map, preset)
+        ? preset
+        : 'legacy';
+    const next = map[presetId];
+    this.instrumentPreset = presetId;
     this.instrument = next.type;
     this.attack = next.attack;
     this.decay = next.decay;
@@ -594,9 +632,9 @@ export class AudioService {
     this.toneDecay = next.toneDecay || 0.08;
     this.toneRelease = next.toneRelease || 0.08;
     this.toneType = next.toneType || 'sine';
-    this.#buildToneSynth(this.instrument);
-    this.#prepareToneSampler(this.instrument);
-    this.#tuneToneFxForInstrument(preset);
+    this.#buildToneSynth(this.instrumentPreset);
+    this.#prepareToneSampler(this.instrumentPreset);
+    this.#tuneToneFxForInstrument(this.instrumentPreset);
   }
 
   stopHeldNote(id) {

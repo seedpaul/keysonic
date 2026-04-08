@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rock & Roll Timeline</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Initial application</p>
+          <h1>Rock &amp; Roll Timeline</h1>
+          <p class="hero-copy">
+            A visual first pass covering 50 major artists and bands from early rock and roll
+            through modern rock. Filter by era, search by artist, and inspect key albums and milestones.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-card">
+            <div class="stat-label">Artists</div>
+            <div id="artist-count" class="stat-value">50</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Timeline range</div>
+            <div id="year-range" class="stat-value">1951–2026</div>
+          </div>
+        </div>
+      </header>
+
+      <section class="controls-panel">
+        <label class="control">
+          <span>Search</span>
+          <input id="search-input" type="search" placeholder="Find an artist or band" />
+        </label>
+
+        <label class="control">
+          <span>Era</span>
+          <select id="era-filter">
+            <option value="all">All eras</option>
+          </select>
+        </label>
+
+        <label class="control checkbox-control">
+          <input id="active-only-toggle" type="checkbox" />
+          <span>Active artists only</span>
+        </label>
+
+        <button id="reset-button" class="secondary-button" type="button">Reset filters</button>
+      </section>
+
+      <section class="layout">
+        <main class="timeline-panel">
+          <div id="timeline-header" class="timeline-header"></div>
+          <div id="timeline-body" class="timeline-body"></div>
+        </main>
+
+        <aside class="details-panel">
+          <div class="details-card">
+            <p class="details-label">Selected artist</p>
+            <h2 id="details-name">Select a row</h2>
+            <p id="details-meta" class="details-meta">
+              Click any band row, album marker, or milestone marker to inspect details.
+            </p>
+            <p id="details-description" class="details-description"></p>
+
+            <section>
+              <h3>Albums</h3>
+              <ul id="details-albums" class="details-list"></ul>
+            </section>
+
+            <section>
+              <h3>Milestones</h3>
+              <ul id="details-milestones" class="details-list"></ul>
+            </section>
+          </div>
+        </aside>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
